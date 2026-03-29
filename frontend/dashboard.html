@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Task Planner - Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="src/styles/main.css" rel="stylesheet">
+</head>
+<body>
+    <!-- Video Background -->
+    <div class="video-bg">
+        <video autoplay muted loop playsinline>
+            <source src="https://assets.mixkit.co/videos/preview/mixkit-stars-in-space-1610-large.mp4" type="video/mp4">
+        </video>
+        <div class="video-overlay"></div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="navbar-cinematic liquid-glass">
+        <a href="index.html" class="logo">
+            <i class="bi bi-robot"></i> Smart Task Planner <span>AI</span>
+        </a>
+        <ul class="nav-links">
+            <li><a href="dashboard.html" class="active">Dashboard</a></li>
+            <li><a href="analytics.html">Analytics</a></li>
+        </ul>
+        <div class="nav-actions">
+            <a href="analytics.html" class="liquid-glass-btn">
+                <i class="bi bi-graph-up"></i> Analytics
+            </a>
+            <span id="userName" class="user-greeting">Hello!</span>
+            <button class="liquid-glass-btn" onclick="logout()">
+                <i class="bi bi-box-arrow-right"></i>
+            </button>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <!-- Welcome Banner -->
+        <div class="dashboard-header">
+            <div class="welcome-banner animate-fade-rise">
+                <div>
+                    <h1>Welcome to Smart Task Planner!</h1>
+                    <p>Tasks are auto-prioritized by deadline. Complete them to boost your productivity!</p>
+                </div>
+                <div class="banner-icon">📊</div>
+            </div>
+
+            <!-- Stats Row -->
+            <div class="stats-row animate-fade-rise-delay">
+                <div class="mini-stat">
+                    <h4 id="statTotal">0</h4>
+                    <span>Total Tasks</span>
+                </div>
+                <div class="mini-stat">
+                    <h4 id="statCompleted" class="text-success">0</h4>
+                    <span>Completed</span>
+                </div>
+                <div class="mini-stat">
+                    <h4 id="statPending" class="text-warning">0</h4>
+                    <span>Pending</span>
+                </div>
+                <div class="mini-stat">
+                    <h4 id="statHigh" class="text-danger">0</h4>
+                    <span>High Priority</span>
+                </div>
+                <div class="mini-stat">
+                    <h4 id="statWeekly" class="text-info">0</h4>
+                    <span>This Week</span>
+                </div>
+                <div class="mini-stat">
+                    <div class="progress-circle" id="progressCircle" style="--score: 0%">
+                        <div class="progress-inner" id="progressValue">0%</div>
+                    </div>
+                    <span>Productivity</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="dashboard-grid">
+            <!-- Task Form -->
+            <div class="task-form-card animate-fade-rise-delay-2">
+                <h3><i class="bi bi-plus-circle"></i> Add New Task</h3>
+                <form id="taskForm">
+                    <div class="form-group">
+                        <label>Task Title</label>
+                        <input type="text" id="taskTitle" placeholder="What needs to be done?" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Description (optional)</label>
+                        <textarea id="taskDesc" rows="2" placeholder="Add details..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Deadline</label>
+                        <input type="date" id="taskDeadline" required>
+                    </div>
+                    <button type="submit" class="btn-primary-gradient">
+                        <i class="bi bi-plus-lg"></i> Add Task
+                    </button>
+                </form>
+            </div>
+
+            <!-- Task List -->
+            <div class="task-list-container animate-fade-rise-delay-3">
+                <h3>
+                    <span><i class="bi bi-clipboard-check"></i> Your Tasks</span>
+                    <div class="filter-buttons">
+                        <button class="filter-btn active" onclick="filterTasks('all', this)">All</button>
+                        <button class="filter-btn" onclick="filterTasks('pending', this)">Pending</button>
+                        <button class="filter-btn" onclick="filterTasks('completed', this)">Done</button>
+                    </div>
+                </h3>
+                <div id="taskList"></div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .user-greeting {
+            color: hsl(var(--muted-foreground));
+            font-size: 14px;
+            margin-right: 8px;
+        }
+        .banner-icon {
+            font-size: 64px;
+        }
+        .text-success { color: #22c55e; }
+        .text-warning { color: #f59e0b; }
+        .text-danger { color: #ef4444; }
+        .text-info { color: #3b82f6; }
+    </style>
+
+    <script type="module">
+        import ApiService from './src/services/api.js';
+        
+        let allTasks = [];
+        let currentFilter = 'all';
+
+        function checkAuth() {
+            const user = localStorage.getItem('user');
+            if (!user) {
+                window.location.href = 'index.html';
+                return;
+            }
+            const userData = JSON.parse(user);
+            document.getElementById('userName').textContent = `Hello, ${userData.username}!`;
+        }
+
+        window.logout = function() {
+            localStorage.removeItem('user');
+            window.location.href = 'index.html';
+        };
+
+        async function loadAnalytics() {
+            try {
+                const data = await ApiService.getStats();
+                document.getElementById('statTotal').textContent = data.total;
+                document.getElementById('statCompleted').textContent = data.completed;
+                document.getElementById('statPending').textContent = data.pending;
+                document.getElementById('statHigh').textContent = data.highPriority;
+                document.getElementById('statWeekly').textContent = data.weekly;
+                
+                const score = data.productivityScore;
+                document.getElementById('progressCircle').style.setProperty('--score', `${score}%`);
+                document.getElementById('progressValue').textContent = `${score}%`;
+            } catch (error) {
+                console.error('Analytics error:', error);
+            }
+        }
+
+        async function loadTasks() {
+            try {
+                const data = await ApiService.getTasks();
+                allTasks = data.tasks || [];
+                renderTasks();
+            } catch (error) {
+                console.error('Load tasks error:', error);
+            }
+        }
+
+        function getDaysLeft(deadline) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const due = new Date(deadline);
+            due.setHours(0, 0, 0, 0);
+            return Math.ceil((due - today) / (1000 * 60 * 60 * 24));
+        }
+
+        function getDeadlineDisplay(days, status) {
+            if (status === 'completed') return { text: '✓ Completed', class: 'text-success' };
+            if (days < 0) return { text: `${Math.abs(days)}d overdue`, class: 'text-danger' };
+            if (days === 0) return { text: 'Due today', class: 'text-danger' };
+            if (days === 1) return { text: 'Due tomorrow', class: 'text-warning' };
+            return { text: `${days} days left`, class: 'text-muted' };
+        }
+
+        function renderTasks() {
+            const list = document.getElementById('taskList');
+            let tasks = allTasks;
+            
+            if (currentFilter === 'pending') {
+                tasks = allTasks.filter(t => t.status === 'pending');
+            } else if (currentFilter === 'completed') {
+                tasks = allTasks.filter(t => t.status === 'completed');
+            }
+
+            if (tasks.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📝</div>
+                        <p>No tasks found. Add your first task!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = tasks.map(task => {
+                const days = getDaysLeft(task.deadline);
+                const deadline = getDeadlineDisplay(days, task.status);
+                const priorityClass = task.priority === 'High' ? 'high' : 
+                                     task.priority === 'Medium' ? 'medium' : 'low';
+
+                return `
+                    <div class="task-item priority-${priorityClass} ${task.status === 'completed' ? 'completed' : ''}">
+                        <input type="checkbox" class="task-checkbox" 
+                               ${task.status === 'completed' ? 'checked' : ''} 
+                               onchange="toggleTask(${task.id}, this.checked)">
+                        <div class="task-content">
+                            <div class="task-title">${task.title}</div>
+                            ${task.description ? `<p style="color: hsl(var(--muted-foreground)); font-size: 13px; margin: 4px 0;">${task.description}</p>` : ''}
+                            <div class="task-meta">
+                                <span><i class="bi bi-calendar-event"></i> ${deadline.text}</span>
+                                <span class="task-badge badge-${priorityClass}">${task.priority}</span>
+                                ${task.is_habit ? '<span class="task-badge badge-habit">Habit</span>' : ''}
+                            </div>
+                        </div>
+                        <div class="task-actions">
+                            <button class="task-action-btn delete" onclick="deleteTask(${task.id})">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.filterTasks = function(filter, btn) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderTasks();
+        };
+
+        window.toggleTask = async function(id, isChecked) {
+            try {
+                await ApiService.updateTask(id, { 
+                    status: isChecked ? 'completed' : 'pending' 
+                });
+                loadTasks();
+                loadAnalytics();
+            } catch (error) {
+                console.error('Toggle error:', error);
+            }
+        };
+
+        document.getElementById('taskForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const task = {
+                title: document.getElementById('taskTitle').value,
+                description: document.getElementById('taskDesc').value,
+                deadline: document.getElementById('taskDeadline').value
+            };
+
+            try {
+                await ApiService.createTask(task);
+                e.target.reset();
+                loadTasks();
+                loadAnalytics();
+            } catch (error) {
+                console.error('Add task error:', error);
+                alert('Failed to add task');
+            }
+        });
+
+        window.deleteTask = async function(id) {
+            if (!confirm('Delete this task?')) return;
+            try {
+                await ApiService.deleteTask(id);
+                loadTasks();
+                loadAnalytics();
+            } catch (error) {
+                console.error('Delete error:', error);
+            }
+        };
+
+        checkAuth();
+        loadTasks();
+        loadAnalytics();
+    </script>
+</body>
+</html>
